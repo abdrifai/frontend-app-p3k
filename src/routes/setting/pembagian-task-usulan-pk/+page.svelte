@@ -122,22 +122,27 @@
     try {
       const result = await apiRequest("/api/users?limit=all");
       if (result.success) {
-        users = result.data.filter((u) => {
-          if (u.isDeleted) return false;
-          const roles = Array.isArray(u.roles) && u.roles.length > 0
-            ? u.roles.map((r) => String(r).toLowerCase().trim())
-            : String(u.role || "")
-                .toLowerCase()
-                .split(",")
-                .map((r) => r.trim())
-                .filter(Boolean);
+        users = result.data
+          .filter((u) => {
+            if (u.isDeleted) return false;
+            const roles = Array.isArray(u.roles) && u.roles.length > 0
+              ? u.roles.map((r) => String(r).toLowerCase().trim())
+              : String(u.role || "")
+                  .toLowerCase()
+                  .split(",")
+                  .map((r) => r.trim())
+                  .filter(Boolean);
 
-          // Jangan tampilkan role pegawai dan pejabat penanda tangan (pejabat_ttd)
-          if (roles.includes("pegawai")) return false;
-          if (roles.includes("pejabat_ttd")) return false;
-
-          return true;
-        });
+            // Tampilkan user yang memiliki role selain pegawai / pejabat_ttd
+            // Agar user multi-role (misal: "user,pegawai") tetap tampil sebagai operator
+            return roles.some((r) => r !== "pegawai" && r !== "pejabat_ttd");
+          })
+          .sort((a, b) =>
+            (a.namaLengkap || a.username || "").localeCompare(
+              b.namaLengkap || b.username || "",
+              "id"
+            )
+          );
 
         // Initialize selected users logic
         selectedUsersForAuto = users.map((u) => ({
@@ -580,21 +585,26 @@
               {/if}
 
               <div
-                class="border rounded-lg p-3 bg-slate-50 max-h-60 overflow-y-auto"
+                class="border rounded-lg p-3 bg-slate-50 max-h-96 overflow-y-auto"
               >
-                <div class="flex items-center gap-2 mb-2 pb-2 border-b">
-                  <input
-                    type="checkbox"
-                    id="selectAllAuto"
-                    bind:checked={isAllUsersSelected}
-                    on:change={toggleAllUsers}
-                    class="w-4 h-4 text-blue-600 rounded border-slate-300"
-                  />
-                  <label
-                    for="selectAllAuto"
-                    class="text-sm font-medium text-slate-700"
-                    >Pilih Semua User</label
-                  >
+                <div class="flex items-center justify-between gap-2 mb-2 pb-2 border-b">
+                  <div class="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="selectAllAuto"
+                      bind:checked={isAllUsersSelected}
+                      on:change={toggleAllUsers}
+                      class="w-4 h-4 text-blue-600 rounded border-slate-300"
+                    />
+                    <label
+                      for="selectAllAuto"
+                      class="text-sm font-medium text-slate-700"
+                      >Pilih Semua User</label
+                    >
+                  </div>
+                  <span class="text-xs font-semibold text-slate-500">
+                    {users.length} User
+                  </span>
                 </div>
                 <div class="space-y-2 mt-2">
                   {#each users as user, i (user.id)}
@@ -638,7 +648,7 @@
                 Tentukan jumlah spesifik untuk tiap user
               </p>
               <div
-                class="border rounded-lg p-3 bg-slate-50 max-h-80 overflow-y-auto space-y-3"
+                class="border rounded-lg p-3 bg-slate-50 max-h-96 overflow-y-auto space-y-3"
               >
                 {#each users as user, i (user.id)}
                   <div
@@ -647,6 +657,9 @@
                     <div class="flex-1 truncate">
                       <p class="text-sm text-slate-700 font-medium truncate">
                         {user.namaLengkap || user.username}
+                      </p>
+                      <p class="text-[10px] text-slate-400 leading-tight truncate">
+                        {user.role}
                       </p>
                     </div>
                     <input
